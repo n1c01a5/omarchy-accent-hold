@@ -66,7 +66,7 @@ Item {
   function apply(decision) {
     switch (decision.action) {
     case "commit":
-      root.typeAfterClose(Accents.commitCommand(popup.variants[decision.index]))
+      root.typeAfterClose(Accents.commitCommand(popup.variants[decision.index], root.hold.erase))
       break
     case "pass":
       root.typeAfterClose(Accents.passCommand(decision))

@@ -41,6 +41,15 @@ test("position accepts screen, window and pointer", () => {
     assert.equal(A.parseConfig(JSON.stringify({ position })).position, position)
 })
 
+test("trigger is hold unless set to shortcut", () => {
+  assert.equal(A.parseConfig("").trigger, "hold")
+  assert.equal(A.parseConfig('{"trigger":"hold"}').trigger, "hold")
+  assert.equal(A.parseConfig('{"trigger":"nope"}').trigger, "hold")
+  const config = A.parseConfig('{"trigger":"shortcut"}')
+  assert.equal(config.trigger, "shortcut")
+  assert.match(A.luaConfig(config), /trigger = "shortcut"/)
+})
+
 test("broken or hostile config falls back to defaults", () => {
   for (const text of ["{", "[]", "null", "42", '{"holdDelay":-5,"position":"nowhere"}']) {
     const config = A.parseConfig(text)
@@ -62,14 +71,15 @@ test("lua config is a quoted, escaped table", () => {
   const config = A.parseConfig(JSON.stringify({ excludeClasses: ['a"b\\c'] }))
   assert.equal(
     A.luaConfig(config),
-    '{ letters = "aceilnosuyz", hold_delay = 0, position = "screen", exclude_classes = {"a\\"b\\\\c"} }'
+    '{ letters = "aceilnosuyz", trigger = "hold", hold_delay = 0, position = "screen", exclude_classes = {"a\\"b\\\\c"} }'
   )
   assert.equal(A.luaString("/x/y z/accent-hold.lua"), '"/x/y z/accent-hold.lua"')
 })
 
 test("hold events are parsed and validated", () => {
-  const event = A.parseEvent('accent-hold>>{"letter":"e","shift":true,"x":10,"y":20,"monitor":"eDP-1"}')
-  assert.deepEqual(event, { letter: "e", shift: true, x: 10, y: 20, monitor: "eDP-1" })
+  const event = A.parseEvent('accent-hold>>{"letter":"e","shift":true,"erase":2,"x":10,"y":20,"monitor":"eDP-1"}')
+  assert.deepEqual(event, { letter: "e", shift: true, erase: 2, x: 10, y: 20, monitor: "eDP-1" })
+  assert.equal(A.parseEvent('accent-hold>>{"letter":"e"}').erase, 1)
   assert.equal(A.parseEvent('other>>{"letter":"e"}'), null)
   assert.equal(A.parseEvent('accent-hold>>{"letter":"ee"}'), null)
   assert.equal(A.parseEvent("accent-hold>>not json"), null)
@@ -139,6 +149,7 @@ test("popup keys follow the macOS accent menu", () => {
 
 test("typing commands replace the letter or pass the key through", () => {
   assert.deepEqual(A.commitCommand("é"), ["wtype", "-k", "BackSpace", "--", "é"])
+  assert.deepEqual(A.commitCommand("é", 2), ["wtype", "-k", "BackSpace", "-k", "BackSpace", "--", "é"])
   assert.deepEqual(A.passCommand({ text: "-" }), ["wtype", "--", "-"])
   assert.deepEqual(A.passCommand({ keysym: "Return" }), ["wtype", "-k", "Return"])
 })

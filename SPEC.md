@@ -63,6 +63,22 @@ The English (ABC / US) variant sets, in macOS order:
    `excludeClasses`, and never opens while an application inhibits shortcuts
    (games, virtual machines, remote desktops).
 
+With `"trigger": "shortcut"`, F22 to F26 replace F1, F2 and F4.
+
+### Shortcut trigger
+
+- **F22** — Pressing a letter that has variants while Space is down opens the
+  popup. Holding a letter alone never does, and the letter auto-repeats.
+- **F23** — The popup opens when the letter is released with Space still
+  down, or when the letter has been down for the automatic hold delay.
+  Releasing Space first cancels it, so the overlap of fast typing never opens
+  the popup.
+- **F24** — Space and the letter are typed normally when they go down. The
+  chosen variant replaces both. Escape and F17 keep both.
+- **F25** — Any key other than Shift pressed between Space and the letter
+  cancels the shortcut, and so does holding Space until it is about to repeat.
+- **F26** — F3 and F5 to F7 apply unchanged. `holdDelay` is ignored.
+
 ### Popup
 
 8. **F8** — The popup shows the variants on one row, in the configured
@@ -78,7 +94,7 @@ The English (ABC / US) variant sets, in macOS order:
 ### Choosing
 
 12. **F12** — A number key selects that variant: the popup closes and the
-    original letter is replaced. Numbers go by physical key, as on macOS:
+    original letter (and the space, see F24) is replaced. Numbers go by physical key, as on macOS:
     the number row counts with Shift held (`!` `@` `#`) and on layouts such
     as AZERTY (`&` `é` `"`), and the numeric keypad counts even when NumLock
     is off.
@@ -94,7 +110,7 @@ The English (ABC / US) variant sets, in macOS order:
 17. **F17** — Any other key closes the popup, keeps the original letter and
     is typed into the application. Backspace therefore deletes the original
     letter, as on macOS.
-18. **F18** — The replacement is a Backspace followed by the variant, typed
+18. **F18** — The replacement is a Backspace (two with the shortcut) followed by the variant, typed
     with `wtype`. It works in every Wayland and XWayland application. A key
     takes effect when it is released, so nothing is typed while a physical
     key is still down (wtype's virtual keys would collide with it).
@@ -115,6 +131,7 @@ reloaded on save.
 
 ```json
 {
+  "trigger": "hold",
   "holdDelay": 0,
   "position": "screen",
   "excludeClasses": ["^steam_app_"],
@@ -122,6 +139,7 @@ reloaded on save.
 }
 ```
 
+- `trigger`: `"hold"` (default) or `"shortcut"` (Space + letter).
 - `holdDelay`: milliseconds, `0` means automatic; capped as described in F2.
 - `position`: `"screen"` (default), `"window"` or `"pointer"`.
 - `excludeClasses`: Lua patterns matched against the window class.
