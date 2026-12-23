@@ -61,6 +61,7 @@ function parseConfig(text) {
   var holdDelay = Number(raw.holdDelay)
   return {
     accents: accents,
+    trigger: raw.trigger === "shortcut" ? "shortcut" : "hold",
     holdDelay: isFinite(holdDelay) && holdDelay > 0 ? Math.round(holdDelay) : 0,
     position: ["window", "pointer"].indexOf(raw.position) !== -1 ? raw.position : "screen",
     excludeClasses: Array.isArray(raw.excludeClasses)
@@ -89,6 +90,7 @@ function luaString(value) {
 
 function luaConfig(config) {
   return "{ letters = " + luaString(letters(config.accents))
+    + ", trigger = " + luaString(config.trigger)
     + ", hold_delay = " + config.holdDelay
     + ", position = " + luaString(config.position)
     + ", exclude_classes = {" + config.excludeClasses.map(luaString).join(", ") + "} }"
@@ -103,6 +105,7 @@ function parseEvent(data) {
     return {
       letter: p.letter,
       shift: p.shift === true,
+      erase: p.erase === 2 ? 2 : 1,
       x: Number(p.x) || 0,
       y: Number(p.y) || 0,
       monitor: typeof p.monitor === "string" ? p.monitor : ""
@@ -186,8 +189,10 @@ function decideKey(input, state) {
 }
 
 // wtype argv for each outcome.
-function commitCommand(variant) {
-  return ["wtype", "-k", "BackSpace", "--", variant]
+// erase: characters to remove first, 1 for a held letter and 2 for Space + letter.
+function commitCommand(variant, erase) {
+  var backspaces = erase === 2 ? ["-k", "BackSpace", "-k", "BackSpace"] : ["-k", "BackSpace"]
+  return ["wtype"].concat(backspaces, ["--", variant])
 }
 
 function passCommand(decision) {

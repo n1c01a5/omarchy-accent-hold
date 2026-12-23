@@ -6,6 +6,8 @@
 # and compares what the application received. Every key press first checks
 # that the test window still has focus, so keys never land anywhere else.
 #
+# Tests the trigger set in accent-hold.json; run it once with each.
+#
 # Needs: foot, ydotool with a running ydotoold, jq.
 
 set -uo pipefail
@@ -17,7 +19,7 @@ PASS=0
 FAIL=0
 
 # Linux input event codes.
-E=18 U=22 X=45 B=48 ONE=2 TWO=3 ENTER=28 ESC=1 SHIFT=42 RIGHT=106 KP2=80
+E=18 U=22 X=45 B=48 ONE=2 TWO=3 ENTER=28 ESC=1 SHIFT=42 RIGHT=106 KP2=80 SPACE=57
 
 # Wait until the plugin service has loaded its binds into Hyprland.
 for _ in {1..50}; do
@@ -84,6 +86,25 @@ t_shift() { down $SHIFT; hold $E 0.7; up $SHIFT; tap $TWO; }
 t_arrows() { hold $E 0.7; tap $RIGHT; tap $RIGHT; tap $ENTER; }
 t_no_variants() { hold $B 0.7; }
 t_rollover() { down $E; sleep 0.05; down $X; sleep 0.05; up $X; sleep 0.4; up $E; sleep 0.15; }
+
+t_chord() { down $SPACE; tap $E; up $SPACE; sleep 0.15; }
+t_chord_number() { t_chord; tap $TWO; }
+t_chord_escape() { t_chord; tap $ESC; }
+t_chord_shift() { down $SPACE; down $SHIFT; tap $E; up $SHIFT; up $SPACE; sleep 0.15; tap $TWO; }
+t_chord_rollover() { down $SPACE; down $E; up $SPACE; up $E; sleep 0.15; tap $TWO; }
+
+# The configured trigger decides which checks run.
+TRIGGER=$(jq -r '.trigger // "hold"' "$HOME/.config/omarchy/accent-hold.json" 2>/dev/null)
+if [[ $TRIGGER == shortcut ]]; then
+  check "space + letter replaces both (F22, F24)" "é" t_chord_number
+  check "escape keeps the space and the letter (F24)" " e" t_chord_escape
+  check "space + shift + letter shows uppercase (F11)" "É" t_chord_shift
+  check "typing overlap does not open the popup (F23)" " e2" t_chord_rollover
+  check "quick tap types the letter (F3)" "e" t_tap
+  echo "$PASS passed, $FAIL failed"
+  [[ $FAIL -eq 0 ]]
+  exit
+fi
 
 check "number picks a variant (F12)" "é" t_number
 check "numeric keypad picks a variant, NumLock on or off (F12)" "é" t_keypad

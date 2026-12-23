@@ -8,6 +8,12 @@
 -- non-consuming bind per accent letter tells us which letter it was. When a
 -- letter stays down for the hold delay, a custom IPC event asks the plugin
 -- service to open the accent popup.
+--
+-- With the "shortcut" trigger, holding a letter does nothing special. The
+-- popup opens for Space + letter instead: Space goes down, then the letter is
+-- tapped (or held) while Space stays down. Waiting for the letter to come up
+-- first is what tells the shortcut from fast typing, where Space is released
+-- before the next letter is.
 
 local previous = rawget(_G, "__accent_hold")
 if previous then
@@ -28,10 +34,16 @@ local BLOCKING_KEYS = {
   "ISO_Level3_Shift",
 }
 
+local SHIFT_KEYCODES = { [50] = true, [62] = true } -- XKB Shift_L, Shift_R
+
+local shortcut = cfg.trigger == "shortcut"
+
 local M = { binds = {}, subscriptions = {} }
 _G.__accent_hold = M
 
 local pending = nil
+-- Space held for the shortcut: { keycode, second = first other key pressed }.
+local chord = nil
 local last_pressed_keycode = nil
 
 -- The popup must open before the application starts auto-repeating the
@@ -39,7 +51,7 @@ local last_pressed_keycode = nil
 local function hold_delay()
   local repeat_delay = tonumber((hl.get_config("input.repeat_delay"))) or 600
   local limit = math.max(MIN_DELAY_MS, repeat_delay - LEAD_MS)
-  local configured = tonumber(cfg.hold_delay) or 0
+  local configured = not shortcut and tonumber(cfg.hold_delay) or 0
   if configured > 0 then
     return math.max(MIN_DELAY_MS, math.min(limit, math.floor(configured)))
   end
@@ -91,6 +103,7 @@ end
 
 local function cancel()
   pending = nil
+  chord = nil
   M.timer:set_enabled(false)
 end
 
@@ -98,6 +111,7 @@ local function fire()
   M.timer:set_enabled(false)
   local hold = pending
   pending = nil
+  chord = nil -- Without a letter, Space was held until it is about to repeat.
   if not hold or not hl.is_key_down(hold.letter) or any_down(BLOCKING_KEYS) then
     return
   end
@@ -109,14 +123,23 @@ local function fire()
 
   local x, y, monitor = anchor(window)
   local payload = string.format(
-    '{"letter":"%s","shift":%s,"x":%d,"y":%d,"monitor":"%s"}',
-    hold.letter, tostring(hold.shift), x, y, (monitor:gsub('[^%w%-_.]', ''))
+    '{"letter":"%s","shift":%s,"erase":%d,"x":%d,"y":%d,"monitor":"%s"}',
+    hold.letter, tostring(hold.shift), shortcut and 2 or 1, x, y, (monitor:gsub('[^%w%-_.]', ''))
   )
   hl.dispatch(hl.dsp.event(EVENT_PREFIX .. payload))
 end
 
-local function on_letter(letter)
+local function on_space()
+  cancel()
   if any_down(BLOCKING_KEYS) then
+    return
+  end
+  chord = { keycode = last_pressed_keycode }
+  M.timer:set_timeout(hold_delay())
+end
+
+local function on_letter(letter)
+  if any_down(BLOCKING_KEYS) or (shortcut and not chord) then
     cancel()
     return
   end
@@ -130,15 +153,31 @@ end
 
 -- Every key event, before Hyprland runs its binds. Keys forwarded by the
 -- input method (fcitx5) arrive here a second time with the same keycode,
--- so only a different keycode cancels the pending hold.
+-- so only a different keycode cancels the pending hold. The shortcut replaces
+-- exactly a space and a letter, so any key between the two cancels it.
 local function on_key(keycode, _, state)
   if state == 1 then
     last_pressed_keycode = keycode
+    if chord and chord.keycode == keycode then
+      return
+    end
     if pending and pending.keycode ~= keycode then
       cancel()
+    elseif chord and not SHIFT_KEYCODES[keycode] then
+      if chord.second and chord.second ~= keycode then
+        cancel()
+      else
+        chord.second = keycode
+      end
     end
-  elseif pending and pending.keycode == keycode then
+  elseif chord and chord.keycode == keycode then
     cancel()
+  elseif pending and pending.keycode == keycode then
+    if shortcut then
+      fire()
+    else
+      cancel()
+    end
   end
 end
 
@@ -155,8 +194,17 @@ for letter in (cfg.letters or ""):gmatch("%l") do
   }))
 end
 
+if shortcut then
+  table.insert(M.binds, hl.bind("space", on_space, {
+    non_consuming = true,
+    ignore_mods = true,
+    description = "Accent Hold: space",
+  }))
+end
+
 function M.stop()
   pending = nil
+  chord = nil
   M.timer:set_enabled(false)
   for _, bind in ipairs(M.binds) do
     pcall(function() bind:remove() end)

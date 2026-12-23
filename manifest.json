@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.n1c01a5.accent-hold",
   "name": "Accent Hold",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "author": "n1c01a5",
   "license": "MIT",
-  "description": "macOS-style press and hold for accented characters: hold a letter, pick é è ê ë… from a popup",
+  "description": "macOS-style press and hold for accented characters: hold a letter (or press Space + letter), pick é è ê ë… from a popup",
   "kinds": [
     "service"
   ],
